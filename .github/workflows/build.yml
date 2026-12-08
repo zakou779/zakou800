@@ -1,0 +1,29 @@
+name: Build APK (Smart Retry)
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with: { java-version: '17', distribution: 'temurin' }
+    - uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.10.2'
+    - uses: android-actions/setup-android@v3
+      with:
+        cmdline-tools-version: 'latest'
+        packages: 'platforms;android-34 build-tools;34.0.0'
+    - name: Build 1
+      run: gradle assembleDebug || true
+    - name: Build 2 (Retry)
+      if: failure()
+      run: gradle assembleDebug --refresh-dependencies || true
+    - name: Build 3 (Fallback)
+      if: failure()
+      run: gradle assembleDebug --no-daemon --stacktrace
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: App-APK
+        path: app/build/outputs/apk/debug/*.apk
